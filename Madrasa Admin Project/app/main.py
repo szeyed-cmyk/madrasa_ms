@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from contextlib import asynccontextmanager
 from datetime import date
@@ -135,6 +136,9 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+# Allow embedding only in listed sites (e.g. the Vibe96 demo frame). Empty = no framing.
+FRAME_ANCESTORS = os.getenv("FRAME_ANCESTORS", "").strip()
+
 app = FastAPI(
     title="Madrasa & School Admin System",
     version=__version__,
@@ -148,13 +152,14 @@ app.add_middleware(
     secret_key=settings.secret_key,
     session_cookie="madrasa_session",
     max_age=settings.session_max_age,
-    same_site="lax",
-    https_only=settings.cookie_secure,
+    same_site="none" if FRAME_ANCESTORS else "lax",
+    https_only=settings.cookie_secure or bool(FRAME_ANCESTORS),
 )
 
+_FRAME = f"'self' {FRAME_ANCESTORS}" if FRAME_ANCESTORS else "'none'"
 CSP = (
     "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
+    f"img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors {_FRAME}; "
     "base-uri 'self'; form-action 'self'; object-src 'none'"
 )
 
@@ -163,7 +168,8 @@ CSP = (
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "DENY")
+    if not FRAME_ANCESTORS:
+        response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "same-origin")
     response.headers.setdefault("Content-Security-Policy", CSP)
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")

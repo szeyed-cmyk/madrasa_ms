@@ -25,6 +25,6 @@
   <a href="/login" class="font-semibold text-accent-300 underline-offset-2 hover:underline">{{ t('demo.switch_role', 'Switch role') }}</a>
 </div>{% endif %}{% endblock %}
 {% block body %}{% endblock %}
-<script src="https://vibe96.com/js/v96-demo.js" defer></script>
+{% if vibe96_demo %}<script src="https://vibe96.com/js/v96-demo.js" defer></script>{% endif %}
 </body>
 </html>

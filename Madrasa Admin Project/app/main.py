@@ -105,6 +105,12 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"), context_proce
 templates.env.globals["app_version"] = __version__
 templates.env.globals["demo_mode"] = settings.demo_auto_login
 
+# Allow embedding only in listed sites (e.g. the Vibe96 demo frame). Empty = no framing.
+# When set, the Vibe96 demo-insights script is also loaded (see templates/_base.html).
+FRAME_ANCESTORS = os.getenv("FRAME_ANCESTORS", "").strip()
+VIBE96_SCRIPT_ORIGIN = "https://vibe96.com"
+templates.env.globals["vibe96_demo"] = bool(FRAME_ANCESTORS)
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -136,9 +142,6 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-# Allow embedding only in listed sites (e.g. the Vibe96 demo frame). Empty = no framing.
-FRAME_ANCESTORS = os.getenv("FRAME_ANCESTORS", "").strip()
-
 app = FastAPI(
     title="Madrasa & School Admin System",
     version=__version__,
@@ -157,8 +160,9 @@ app.add_middleware(
 )
 
 _FRAME = f"'self' {FRAME_ANCESTORS}" if FRAME_ANCESTORS else "'none'"
+_SCRIPTS = f"'self' 'unsafe-eval' {VIBE96_SCRIPT_ORIGIN}" if FRAME_ANCESTORS else "'self' 'unsafe-eval'"
 CSP = (
-    "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+    f"default-src 'self'; script-src {_SCRIPTS}; style-src 'self' 'unsafe-inline'; "
     f"img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors {_FRAME}; "
     "base-uri 'self'; form-action 'self'; object-src 'none'"
 )
